@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Movie Finder</title>
+<style>
+  :root{
+    --bg:#0b0e14; --bg-elev:#12161f; --card:#151a24; --border:#242b3a; --border-soft:#1c2230;
+    --text:#e9ecf3; --text-dim:#a7afc2; --text-faint:#6b7386;
+    --amber:#e3b341; --amber-soft:#3a2f18; --teal:#3ecf8e; --red:#e5566a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(ellipse at top,#141a26 0%,var(--bg) 55%);
+    color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh; line-height:1.4;
+  }
+  a{color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:2rem 1.25rem 4rem}
+
+  header.top{text-align:center;margin-bottom:2rem}
+  header.top h1{font-size:clamp(1.7rem,3.5vw,2.4rem);margin:0 0 .35rem;letter-spacing:-.01em}
+  header.top h1 .clap{filter:saturate(1.1)}
+  header.top p{color:var(--text-dim);margin:0;font-size:.95rem}
+
+  .panel{
+    background:linear-gradient(180deg,var(--bg-elev),var(--card));
+    border:1px solid var(--border); border-radius:14px; padding:1.25rem 1.25rem 1.4rem;
+    margin-bottom:1.5rem; box-shadow:0 1px 0 rgba(255,255,255,.02) inset, 0 10px 30px -18px rgba(0,0,0,.6);
+  }
+  .filters-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1.1rem 1.4rem}
+  .field label{display:block;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);margin-bottom:8px}
+
+  /* dual range slider */
+  .range-wrap{position:relative;height:30px;margin-top:2px}
+  .range-track{position:absolute;top:13px;left:0;right:0;height:4px;border-radius:2px;background:var(--border)}
+  .range-fill{position:absolute;top:13px;height:4px;border-radius:2px;background:var(--amber)}
+  .range-wrap input[type=range]{
+    position:absolute;top:0;left:0;width:100%;height:30px;margin:0;background:transparent;
+    -webkit-appearance:none;appearance:none;pointer-events:none;
+  }
+  .range-wrap input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;pointer-events:all;width:16px;height:16px;border-radius:50%;
+    background:#fff;border:2px solid var(--amber);cursor:pointer;margin-top:-6px;position:relative;z-index:2;
+    box-shadow:0 1px 3px rgba(0,0,0,.5);
+  }
+  .range-wrap input[type=range]::-moz-range-thumb{
+    pointer-events:all;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--amber);cursor:pointer;
+  }
+  .range-wrap input[type=range]::-webkit-slider-runnable-track{height:4px;background:transparent}
+  .range-vals{display:flex;justify-content:space-between;font-size:.78rem;color:var(--text-dim);margin-top:4px}
+  .range-vals b{color:var(--text);font-weight:600}
+
+  /* multi-select dropdown */
+  .msel{position:relative}
+  .msel-btn{
+    width:100%;height:38px;background:var(--bg);border:1px solid var(--border);border-radius:9px;
+    color:var(--text);font-size:.85rem;padding:0 12px;text-align:left;cursor:pointer;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .msel-btn:hover{border-color:#38415a}
+  .msel-btn .car{color:var(--text-faint);font-size:.7rem;transition:transform .15s}
+  .msel.open .msel-btn .car{transform:rotate(180deg)}
+  .msel-panel{
+    display:none;position:absolute;z-index:20;top:calc(100% + 6px);left:0;right:0;max-height:280px;overflow-y:auto;
+    background:#11151f;border:1px solid var(--border);border-radius:10px;padding:6px;
+    box-shadow:0 12px 28px -8px rgba(0,0,0,.6);
+  }
+  .msel.open .msel-panel{display:block}
+  .msel-opt{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;font-size:.85rem;cursor:pointer;user-select:none}
+  .msel-opt:hover{background:#1a2030}
+  .msel-opt input{accent-color:var(--amber);width:14px;height:14px;flex:none}
+  .msel-foot{display:flex;justify-content:space-between;padding:6px 8px 2px;border-top:1px solid var(--border-soft);margin-top:4px}
+  .msel-foot span{font-size:.72rem;color:var(--amber);cursor:pointer}
+
+  input[type=text]{
+    width:100%;height:38px;background:var(--bg);border:1px solid var(--border);border-radius:9px;
+    color:var(--text);font-size:.85rem;padding:0 12px;
+  }
+  input[type=text]::placeholder{color:var(--text-faint)}
+  input[type=text]:focus,.msel-btn:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-soft)}
+
+  .filters-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:1.2rem}
+  button{font-family:inherit;cursor:pointer}
+  .btn{height:38px;padding:0 16px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text-dim);font-size:.85rem;font-weight:500}
+  .btn:hover{border-color:#38415a;color:var(--text)}
+  .btn-primary{background:var(--amber);border-color:var(--amber);color:#1a1406;font-weight:700}
+  .btn-primary:hover{filter:brightness(1.08)}
+
+  .results-head{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;margin-bottom:1rem}
+  .results-count{font-size:.9rem;color:var(--text-dim)}
+  .results-count b{color:var(--text)}
+  .sort-row{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--text-faint)}
+  select{
+    height:34px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);
+    font-size:.82rem;padding:0 8px;
+  }
+
+  .pick-panel{display:none;margin-bottom:1.5rem}
+  .pick-panel.show{display:block}
+  .pick-card{
+    display:flex;gap:1.1rem;background:linear-gradient(135deg,var(--amber-soft),var(--card));
+    border:1px solid #4a3a1c;border-radius:14px;padding:1.1rem 1.3rem;align-items:center;
+  }
+  .pick-swatch{width:64px;height:64px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-size:1.6rem}
+  .pick-label{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--amber);font-weight:700;margin-bottom:3px}
+  .pick-title{font-size:1.15rem;font-weight:700}
+  .pick-meta{font-size:.82rem;color:var(--text-dim);margin-top:2px}
+  .pick-close{margin-left:auto;background:transparent;border:0;color:var(--text-faint);font-size:1.1rem;align-self:flex-start}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:13px;overflow:hidden;display:flex;flex-direction:column}
+  .card:hover{border-color:#343d54}
+  .swatch{height:64px;display:flex;align-items:center;justify-content:center;font-size:1.7rem;position:relative}
+  .rating-badge{
+    position:absolute;top:8px;right:8px;background:rgba(10,12,18,.75);backdrop-filter:blur(2px);
+    border:1px solid rgba(255,255,255,.15);border-radius:7px;padding:2px 7px;font-size:.75rem;font-weight:700;color:var(--amber);
+  }
+  .card-body{padding:.85rem .95rem 1rem;display:flex;flex-direction:column;gap:.5rem;flex:1}
+  .card-title{font-size:.98rem;font-weight:700;line-height:1.25}
+  .card-sub{font-size:.76rem;color:var(--text-faint);display:flex;gap:8px;flex-wrap:wrap}
+  .chips{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{font-size:.68rem;padding:2px 7px;border-radius:99px;background:#1c2233;color:var(--text-dim);border:1px solid var(--border-soft)}
+  .chip.style{background:transparent;border:1px dashed var(--border-soft);color:var(--text-faint)}
+  .card-people{font-size:.76rem;color:var(--text-dim)}
+  .card-people b{color:var(--text)}
+
+  .empty{text-align:center;padding:3rem 1rem;color:var(--text-faint)}
+  .empty .big{font-size:2rem;display:block;margin-bottom:.5rem}
+
+  footer{margin-top:2.5rem;text-align:center;font-size:.76rem;color:var(--text-faint)}
+  footer a{color:var(--amber);text-decoration:none}
+
+  @media (max-width:520px){
+    .filters-actions{justify-content:stretch}
+    .filters-actions .btn{flex:1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1><span class="clap">🎬</span> Movie Finder</h1>
+    <p>Set your filters, browse the matches, or let it surprise you.</p>
+  </header>
+
+  <div class="panel">
+    <div class="filters-grid">
+
+      <div class="field">
+        <label for="rtMin">Runtime</label>
+        <div class="range-wrap" id="rtWrap">
+          <div class="range-track"></div>
+          <div class="range-fill" id="rtFill"></div>
+          <input type="range" id="rtMin" min="60" max="240" step="5" value="60">
+          <input type="range" id="rtMax" min="60" max="240" step="5" value="240">
+        </div>
+        <div class="range-vals"><span><b id="rtMinVal">60</b> min</span><span><b id="rtMaxVal">240</b> min</span></div>
+      </div>
+
+      <div class="field">
+        <label for="imdbMin">IMDb rating</label>
+        <div class="range-wrap" id="imdbWrap">
+          <div class="range-track"></div>
+          <div class="range-fill" id="imdbFill"></div>
+          <input type="range" id="imdbMin" min="0" max="10" step="0.1" value="0">
+          <input type="range" id="imdbMax" min="0" max="10" step="0.1" value="10">
+        </div>
+        <div class="range-vals"><span><b id="imdbMinVal">0.0</b></span><span><b id="imdbMaxVal">10.0</b></span></div>
+      </div>
+
+      <div class="field">
+        <label>Category</label>
+        <div class="msel" id="genreMsel">
+          <button type="button" class="msel-btn" id="genreBtn">
+            <span id="genreLabel">All categories</span><span class="car">▾</span>
+          </button>
+          <div class="msel-panel" id="genrePanel"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Release year</label>
+        <div class="msel" id="yearMsel">
+          <button type="button" class="msel-btn" id="yearBtn">
+            <span id="yearLabel">All years</span><span class="car">▾</span>
+          </button>
+          <div class="msel-panel" id="yearPanel"></div>
+        </div>
+      </div>
+
+      <div class="field" style="grid-column:1/-1">
+        <label for="kw">Actor, director, or style <span style="text-transform:none;font-weight:400;color:var(--text-faint)">(optional)</span></label>
+        <input type="text" id="kw" placeholder="e.g. Denzel Washington, Christopher Nolan, heist, coming-of-age…">
+      </div>
+    </div>
+
+    <div class="filters-actions">
+      <button class="btn" id="resetBtn">Reset filters</button>
+      <button class="btn btn-primary" id="surpriseBtn">🎲 Surprise me</button>
+    </div>
+  </div>
+
+  <div class="pick-panel" id="pickPanel">
+    <div class="pick-card">
+      <div class="pick-swatch" id="pickSwatch"></div>
+      <div>
+        <div class="pick-label">Tonight's pick</div>
+        <div class="pick-title" id="pickTitle"></div>
+        <div class="pick-meta" id="pickMeta"></div>
+      </div>
+      <button class="pick-close" id="pickClose" aria-label="Dismiss">✕</button>
+    </div>
+  </div>
+
+  <div class="results-head">
+    <div class="results-count" id="resultsCount"></div>
+    <div class="sort-row">
+      Sort by
+      <select id="sortSel">
+        <option value="rating-desc">Rating (high → low)</option>
+        <option value="rating-asc">Rating (low → high)</option>
+        <option value="year-desc">Year (newest)</option>
+        <option value="year-asc">Year (oldest)</option>
+        <option value="runtime-asc">Runtime (shortest)</option>
+        <option value="runtime-desc">Runtime (longest)</option>
+        <option value="title-asc">Title (A–Z)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="emptyState" style="display:none">
+    <span class="big">🍿</span>Nothing matches those filters — try widening the range or clearing a category.
+  </div>
+
+  <footer>
+    Static curated demo dataset (~150 films) — not a live IMDb feed. Swap in a TMDB/OMDb API call to make it live.
+  </footer>
+</div>
+
+<script>
+const GENRES = ["Action","Adventure","Animation","Comedy","Crime","Drama","Fantasy","Horror","Mystery","Romance","Sci-Fi","Thriller"];
+const GENRE_ICON = {
+  Action:"💥", Adventure:"🧭", Animation:"🎨", Comedy:"😂", Crime:"🕵️", Drama:"🎭",
+  Fantasy:"🐉", Horror:"👻", Mystery:"🔎", Romance:"💞", "Sci-Fi":"🚀", Thriller:"🔪"
+};
+
+// t=title y=year r=runtime(min) imdb=rating g=genres d=director a=actors s=style tags
+const MOVIES = [
+{t:"The Shawshank Redemption",y:1994,r:142,imdb:9.3,g:["Drama"],d:"Frank Darabont",a:["Tim Robbins","Morgan Freeman","Bob Gunton"],s:["prison","hope","based-on-novel"]},
+{t:"The Godfather",y:1972,r:175,imdb:9.2,g:["Crime","Drama"],d:"Francis Ford Coppola",a:["Marlon Brando","Al Pacino","James Caan"],s:["mafia","epic","family"]},
+{t:"12 Angry Men",y:1957,r:96,imdb:9.0,g:["Crime","Drama"],d:"Sidney Lumet",a:["Henry Fonda","Lee J. Cobb","Ed Begley"],s:["courtroom","chamber-piece","black-and-white"]},
+{t:"The Dark Knight",y:2008,r:152,imdb:9.0,g:["Action","Crime","Drama","Thriller"],d:"Christopher Nolan",a:["Christian Bale","Heath Ledger","Aaron Eckhart"],s:["superhero","neo-noir","gotham"]},
+{t:"The Godfather Part II",y:1974,r:202,imdb:9.0,g:["Crime","Drama"],d:"Francis Ford Coppola",a:["Al Pacino","Robert De Niro","Robert Duvall"],s:["mafia","epic","sequel"]},
+{t:"Schindler's List",y:1993,r:195,imdb:9.0,g:["Drama"],d:"Steven Spielberg",a:["Liam Neeson","Ralph Fiennes","Ben Kingsley"],s:["war","biopic","harrowing"]},
+{t:"The Lord of the Rings: The Return of the King",y:2003,r:201,imdb:9.0,g:["Adventure","Fantasy","Action"],d:"Peter Jackson",a:["Elijah Wood","Viggo Mortensen","Ian McKellen"],s:["epic","quest","finale"]},
+{t:"Pulp Fiction",y:1994,r:154,imdb:8.9,g:["Crime","Drama"],d:"Quentin Tarantino",a:["John Travolta","Samuel L. Jackson","Uma Thurman"],s:["nonlinear","dialogue-driven","cult-classic"]},
+{t:"The Lord of the Rings: The Fellowship of the Ring",y:2001,r:178,imdb:8.9,g:["Adventure","Fantasy","Action"],d:"Peter Jackson",a:["Elijah Wood","Ian McKellen","Viggo Mortensen"],s:["epic","quest","based-on-novel"]},
+{t:"Fight Club",y:1999,r:139,imdb:8.8,g:["Drama","Thriller"],d:"David Fincher",a:["Brad Pitt","Edward Norton","Helena Bonham Carter"],s:["twist","satire","cult-classic"]},
+{t:"Forrest Gump",y:1994,r:142,imdb:8.8,g:["Drama","Romance","Comedy"],d:"Robert Zemeckis",a:["Tom Hanks","Robin Wright","Gary Sinise"],s:["feel-good","tearjerker","historical"]},
+{t:"Inception",y:2010,r:148,imdb:8.8,g:["Action","Adventure","Sci-Fi","Thriller"],d:"Christopher Nolan",a:["Leonardo DiCaprio","Joseph Gordon-Levitt","Elliot Page"],s:["heist","dreams","mind-bending"]},
+{t:"The Matrix",y:1999,r:136,imdb:8.7,g:["Action","Sci-Fi"],d:"Lana Wachowski",a:["Keanu Reeves","Laurence Fishburne","Carrie-Anne Moss"],s:["cyberpunk","dystopian","martial-arts"]},
+{t:"Star Wars: Episode V - The Empire Strikes Back",y:1980,r:124,imdb:8.7,g:["Action","Adventure","Fantasy"],d:"Irvin Kershner",a:["Mark Hamill","Harrison Ford","Carrie Fisher"],s:["space-opera","sequel"]},
+{t:"Goodfellas",y:1990,r:145,imdb:8.7,g:["Crime","Drama"],d:"Martin Scorsese",a:["Robert De Niro","Ray Liotta","Joe Pesci"],s:["mafia","voiceover","biopic"]},
+{t:"Se7en",y:1995,r:127,imdb:8.6,g:["Crime","Drama","Mystery","Thriller"],d:"David Fincher",a:["Brad Pitt","Morgan Freeman","Kevin Spacey"],s:["serial-killer","neo-noir","twist"]},
+{t:"Interstellar",y:2014,r:169,imdb:8.6,g:["Adventure","Drama","Sci-Fi"],d:"Christopher Nolan",a:["Matthew McConaughey","Anne Hathaway","Jessica Chastain"],s:["space","time-travel","epic"]},
+{t:"The Silence of the Lambs",y:1991,r:118,imdb:8.6,g:["Crime","Drama","Thriller","Horror"],d:"Jonathan Demme",a:["Jodie Foster","Anthony Hopkins","Ted Levine"],s:["serial-killer","psychological","whodunit"]},
+{t:"Saving Private Ryan",y:1998,r:169,imdb:8.6,g:["Drama"],d:"Steven Spielberg",a:["Tom Hanks","Matt Damon","Tom Sizemore"],s:["war","based-on-true-events"]},
+{t:"City of God",y:2002,r:130,imdb:8.6,g:["Crime","Drama"],d:"Fernando Meirelles",a:["Alexandre Rodrigues","Leandro Firmino","Matheus Nachtergaele"],s:["gang","coming-of-age","nonlinear"]},
+{t:"Life Is Beautiful",y:1997,r:116,imdb:8.6,g:["Comedy","Drama","Romance"],d:"Roberto Benigni",a:["Roberto Benigni","Nicoletta Braschi","Giorgio Cantarini"],s:["war","tearjerker","foreign-language"]},
+{t:"Spirited Away",y:2001,r:125,imdb:8.6,g:["Animation","Adventure","Fantasy"],d:"Hayao Miyazaki",a:["Rumi Hiiragi","Miyu Irino"],s:["studio-ghibli","coming-of-age","whimsical"]},
+{t:"The Green Mile",y:1999,r:189,imdb:8.6,g:["Crime","Drama","Fantasy"],d:"Frank Darabont",a:["Tom Hanks","Michael Clarke Duncan","David Morse"],s:["prison","supernatural","tearjerker"]},
+{t:"Terminator 2: Judgment Day",y:1991,r:137,imdb:8.6,g:["Action","Sci-Fi"],d:"James Cameron",a:["Arnold Schwarzenegger","Linda Hamilton","Edward Furlong"],s:["robots","chase","sequel"]},
+{t:"Seven Samurai",y:1954,r:207,imdb:8.6,g:["Action","Adventure","Drama"],d:"Akira Kurosawa",a:["Toshiro Mifune","Takashi Shimura"],s:["epic","foreign-language","black-and-white"]},
+{t:"Parasite",y:2019,r:132,imdb:8.5,g:["Drama","Thriller","Comedy"],d:"Bong Joon-ho",a:["Song Kang-ho","Lee Sun-kyun","Cho Yeo-jeong"],s:["class-satire","twist","foreign-language"]},
+{t:"Back to the Future",y:1985,r:116,imdb:8.5,g:["Adventure","Comedy","Sci-Fi"],d:"Robert Zemeckis",a:["Michael J. Fox","Christopher Lloyd","Lea Thompson"],s:["time-travel","coming-of-age","cult-classic"]},
+{t:"Star Wars",y:1977,r:121,imdb:8.6,g:["Action","Adventure","Fantasy"],d:"George Lucas",a:["Mark Hamill","Harrison Ford","Carrie Fisher"],s:["space-opera","hero's-journey"]},
+{t:"Psycho",y:1960,r:109,imdb:8.5,g:["Horror","Mystery","Thriller"],d:"Alfred Hitchcock",a:["Anthony Perkins","Janet Leigh","Vera Miles"],s:["slasher","twist","black-and-white"]},
+{t:"The Departed",y:2006,r:151,imdb:8.5,g:["Crime","Drama","Thriller"],d:"Martin Scorsese",a:["Leonardo DiCaprio","Matt Damon","Jack Nicholson"],s:["undercover","mafia","twist"]},
+{t:"The Usual Suspects",y:1995,r:106,imdb:8.5,g:["Crime","Drama","Mystery","Thriller"],d:"Bryan Singer",a:["Kevin Spacey","Gabriel Byrne","Chazz Palminteri"],s:["twist","unreliable-narrator","neo-noir"]},
+{t:"Gladiator",y:2000,r:155,imdb:8.5,g:["Action","Adventure","Drama"],d:"Ridley Scott",a:["Russell Crowe","Joaquin Phoenix","Connie Nielsen"],s:["epic","revenge","historical"]},
+{t:"The Pianist",y:2002,r:150,imdb:8.5,g:["Drama"],d:"Roman Polanski",a:["Adrien Brody","Thomas Kretschmann"],s:["war","biopic","harrowing"]},
+{t:"Whiplash",y:2014,r:106,imdb:8.5,g:["Drama"],d:"Damien Chazelle",a:["Miles Teller","J.K. Simmons"],s:["obsession","mentorship","jazz"]},
+{t:"The Lion King",y:1994,r:88,imdb:8.5,g:["Animation","Adventure","Drama"],d:"Roger Allers",a:["Matthew Broderick","James Earl Jones","Jeremy Irons"],s:["coming-of-age","musical","hand-drawn"]},
+{t:"Grave of the Fireflies",y:1988,r:89,imdb:8.5,g:["Animation","Drama"],d:"Isao Takahata",a:["Tsutomu Tatsumi","Ayano Shiraishi"],s:["war","tearjerker","studio-ghibli"]},
+{t:"Dr. Strangelove",y:1964,r:95,imdb:8.5,g:["Comedy"],d:"Stanley Kubrick",a:["Peter Sellers","George C. Scott","Sterling Hayden"],s:["satire","cold-war","black-comedy"]},
+{t:"Casablanca",y:1942,r:102,imdb:8.5,g:["Drama","Romance"],d:"Michael Curtiz",a:["Humphrey Bogart","Ingrid Bergman","Paul Henreid"],s:["wartime","classic","black-and-white"]},
+{t:"Avengers: Endgame",y:2019,r:181,imdb:8.4,g:["Action","Adventure","Drama","Sci-Fi"],d:"Anthony Russo",a:["Robert Downey Jr.","Chris Evans","Mark Ruffalo"],s:["superhero","finale","epic"]},
+{t:"Memento",y:2000,r:113,imdb:8.4,g:["Mystery","Thriller"],d:"Christopher Nolan",a:["Guy Pearce","Carrie-Anne Moss","Joe Pantoliano"],s:["nonlinear","amnesia","neo-noir"]},
+{t:"WALL·E",y:2008,r:98,imdb:8.4,g:["Animation","Adventure","Sci-Fi"],d:"Andrew Stanton",a:["Ben Burtt","Elissa Knight","Jeff Garlin"],s:["minimal-dialogue","environmental","romance-subplot"]},
+{t:"Spider-Man: Into the Spider-Verse",y:2018,r:117,imdb:8.4,g:["Animation","Action","Adventure","Sci-Fi"],d:"Bob Persichetti",a:["Shameik Moore","Jake Johnson","Hailee Steinfeld"],s:["superhero","multiverse","stylized"]},
+{t:"Princess Mononoke",y:1997,r:134,imdb:8.4,g:["Animation","Adventure","Fantasy","Action"],d:"Hayao Miyazaki",a:["Yôji Matsuda","Yuriko Ishida"],s:["studio-ghibli","environmental","epic"]},
+{t:"Coco",y:2017,r:105,imdb:8.4,g:["Animation","Adventure","Drama","Fantasy"],d:"Lee Unkrich",a:["Anthony Gonzalez","Gael García Bernal"],s:["tearjerker","culture","family-bond"]},
+{t:"Oldboy",y:2003,r:120,imdb:8.4,g:["Action","Drama","Mystery","Thriller"],d:"Park Chan-wook",a:["Choi Min-sik","Yoo Ji-tae"],s:["revenge","twist","foreign-language"]},
+{t:"Shutter Island",y:2010,r:138,imdb:8.2,g:["Mystery","Thriller","Drama"],d:"Martin Scorsese",a:["Leonardo DiCaprio","Mark Ruffalo","Ben Kingsley"],s:["twist","psychological","asylum"]},
+{t:"Dune: Part Two",y:2024,r:166,imdb:8.5,g:["Action","Adventure","Drama","Sci-Fi"],d:"Denis Villeneuve",a:["Timothée Chalamet","Zendaya","Rebecca Ferguson"],s:["space-opera","epic","sequel"]},
+{t:"Toy Story",y:1995,r:81,imdb:8.3,g:["Animation","Adventure","Comedy"],d:"John Lasseter",a:["Tom Hanks","Tim Allen","Don Rickles"],s:["buddy","family-friendly","adventure"]},
+{t:"Toy Story 3",y:2010,r:103,imdb:8.3,g:["Animation","Adventure","Comedy","Drama"],d:"Lee Unkrich",a:["Tom Hanks","Tim Allen","Joan Cusack"],s:["tearjerker","nostalgia","adventure"]},
+{t:"Up",y:2009,r:96,imdb:8.3,g:["Animation","Adventure","Comedy","Drama"],d:"Pete Docter",a:["Edward Asner","Jordan Nagai","Christopher Plummer"],s:["tearjerker","adventure","found-family"]},
+{t:"American Beauty",y:1999,r:122,imdb:8.3,g:["Drama"],d:"Sam Mendes",a:["Kevin Spacey","Annette Bening","Thora Birch"],s:["suburbia","midlife-crisis","satire"]},
+{t:"Once Upon a Time in America",y:1984,r:229,imdb:8.3,g:["Crime","Drama"],d:"Sergio Leone",a:["Robert De Niro","James Woods","Elizabeth McGovern"],s:["epic","nonlinear","gangster"]},
+{t:"Lawrence of Arabia",y:1962,r:218,imdb:8.3,g:["Adventure","Drama"],d:"David Lean",a:["Peter O'Toole","Omar Sharif","Alec Guinness"],s:["epic","desert","historical"]},
+{t:"Braveheart",y:1995,r:178,imdb:8.3,g:["Action","Drama"],d:"Mel Gibson",a:["Mel Gibson","Sophie Marceau","Patrick McGoohan"],s:["epic","war","historical"]},
+{t:"Eternal Sunshine of the Spotless Mind",y:2004,r:108,imdb:8.3,g:["Drama","Romance","Sci-Fi"],d:"Michel Gondry",a:["Jim Carrey","Kate Winslet"],s:["nonlinear","memory","indie"]},
+{t:"Amélie",y:2001,r:122,imdb:8.3,g:["Comedy","Romance","Fantasy"],d:"Jean-Pierre Jeunet",a:["Audrey Tautou","Mathieu Kassovitz"],s:["whimsical","foreign-language","indie"]},
+{t:"Kill Bill: Vol. 1",y:2003,r:111,imdb:8.2,g:["Action","Crime","Thriller"],d:"Quentin Tarantino",a:["Uma Thurman","David Carradine","Lucy Liu"],s:["revenge","martial-arts","stylized"]},
+{t:"Reservoir Dogs",y:1992,r:99,imdb:8.3,g:["Crime","Drama","Thriller"],d:"Quentin Tarantino",a:["Harvey Keitel","Tim Roth","Michael Madsen"],s:["heist","nonlinear","dialogue-driven"]},
+{t:"2001: A Space Odyssey",y:1968,r:149,imdb:8.3,g:["Sci-Fi","Adventure"],d:"Stanley Kubrick",a:["Keir Dullea","Gary Lockwood"],s:["space","philosophical","slow-burn"]},
+{t:"A Beautiful Mind",y:2001,r:135,imdb:8.2,g:["Drama","Mystery"],d:"Ron Howard",a:["Russell Crowe","Jennifer Connelly","Ed Harris"],s:["biopic","mental-illness"]},
+{t:"There Will Be Blood",y:2007,r:158,imdb:8.2,g:["Drama"],d:"Paul Thomas Anderson",a:["Daniel Day-Lewis","Paul Dano"],s:["character-study","oil","slow-burn"]},
+{t:"12 Years a Slave",y:2013,r:134,imdb:8.1,g:["Drama"],d:"Steve McQueen",a:["Chiwetel Ejiofor","Michael Fassbender","Lupita Nyong'o"],s:["based-on-true-events","harrowing"]},
+{t:"Good Will Hunting",y:1997,r:126,imdb:8.3,g:["Drama","Romance"],d:"Gus Van Sant",a:["Matt Damon","Robin Williams","Ben Affleck"],s:["mentorship","coming-of-age"]},
+{t:"Blade Runner",y:1982,r:117,imdb:8.1,g:["Sci-Fi","Thriller"],d:"Ridley Scott",a:["Harrison Ford","Rutger Hauer","Sean Young"],s:["cyberpunk","neo-noir","dystopian"]},
+{t:"Blade Runner 2049",y:2017,r:164,imdb:8.0,g:["Sci-Fi","Thriller","Drama"],d:"Denis Villeneuve",a:["Ryan Gosling","Harrison Ford","Ana de Armas"],s:["cyberpunk","dystopian","slow-burn"]},
+{t:"Mad Max: Fury Road",y:2015,r:120,imdb:8.1,g:["Action","Adventure","Sci-Fi"],d:"George Miller",a:["Tom Hardy","Charlize Theron"],s:["post-apocalyptic","chase","practical-effects"]},
+{t:"Dune",y:2021,r:155,imdb:8.0,g:["Action","Adventure","Sci-Fi","Drama"],d:"Denis Villeneuve",a:["Timothée Chalamet","Rebecca Ferguson","Oscar Isaac"],s:["space-opera","epic","based-on-novel"]},
+{t:"Arrival",y:2016,r:116,imdb:7.9,g:["Drama","Sci-Fi","Mystery"],d:"Denis Villeneuve",a:["Amy Adams","Jeremy Renner"],s:["first-contact","nonlinear","cerebral"]},
+{t:"Ex Machina",y:2014,r:108,imdb:7.7,g:["Drama","Sci-Fi","Thriller"],d:"Alex Garland",a:["Alicia Vikander","Domhnall Gleeson","Oscar Isaac"],s:["ai","chamber-piece","twist"]},
+{t:"District 9",y:2009,r:112,imdb:7.9,g:["Action","Sci-Fi","Thriller"],d:"Neill Blomkamp",a:["Sharlto Copley","David James"],s:["allegory","alien","gritty"]},
+{t:"Edge of Tomorrow",y:2014,r:113,imdb:7.9,g:["Action","Sci-Fi"],d:"Doug Liman",a:["Tom Cruise","Emily Blunt"],s:["time-loop","war","blockbuster"]},
+{t:"Children of Men",y:2006,r:109,imdb:7.9,g:["Adventure","Drama","Sci-Fi","Thriller"],d:"Alfonso Cuarón",a:["Clive Owen","Julianne Moore"],s:["dystopian","long-take","chase"]},
+{t:"Akira",y:1988,r:124,imdb:8.0,g:["Animation","Action","Sci-Fi"],d:"Katsuhiro Otomo",a:["Mitsuo Iwata","Nozomu Sasaki"],s:["cyberpunk","anime","dystopian"]},
+{t:"How to Train Your Dragon",y:2010,r:98,imdb:8.1,g:["Animation","Adventure","Comedy","Fantasy"],d:"Dean DeBlois",a:["Jay Baruchel","Gerard Butler"],s:["coming-of-age","adventure","friendship"]},
+{t:"Shrek",y:2001,r:90,imdb:7.9,g:["Animation","Adventure","Comedy","Fantasy"],d:"Andrew Adamson",a:["Mike Myers","Eddie Murphy","Cameron Diaz"],s:["fairy-tale-parody","buddy"]},
+{t:"Inside Out",y:2015,r:95,imdb:8.1,g:["Animation","Adventure","Comedy","Drama","Fantasy"],d:"Pete Docter",a:["Amy Poehler","Phyllis Smith"],s:["emotional","family","high-concept"]},
+{t:"Pan's Labyrinth",y:2006,r:118,imdb:8.2,g:["Drama","Fantasy","Horror"],d:"Guillermo del Toro",a:["Ivana Baquero","Sergi López"],s:["dark-fairy-tale","war","foreign-language"]},
+{t:"The Princess Bride",y:1987,r:98,imdb:8.0,g:["Adventure","Comedy","Fantasy","Romance"],d:"Rob Reiner",a:["Cary Elwes","Robin Wright","Mandy Patinkin"],s:["fairy-tale","adventure","quotable"]},
+{t:"Harry Potter and the Deathly Hallows: Part 2",y:2011,r:130,imdb:8.1,g:["Adventure","Fantasy","Mystery"],d:"David Yates",a:["Daniel Radcliffe","Emma Watson","Rupert Grint"],s:["finale","magic","war"]},
+{t:"Harry Potter and the Sorcerer's Stone",y:2001,r:152,imdb:7.6,g:["Adventure","Fantasy"],d:"Chris Columbus",a:["Daniel Radcliffe","Emma Watson","Rupert Grint"],s:["magic-school","coming-of-age","based-on-novel"]},
+{t:"Edward Scissorhands",y:1990,r:105,imdb:7.9,g:["Drama","Fantasy","Romance"],d:"Tim Burton",a:["Johnny Depp","Winona Ryder"],s:["gothic","fairy-tale","whimsical"]},
+{t:"Big Fish",y:2003,r:125,imdb:8.0,g:["Adventure","Drama","Fantasy"],d:"Tim Burton",a:["Ewan McGregor","Albert Finney"],s:["tall-tale","tearjerker","whimsical"]},
+{t:"The Shape of Water",y:2017,r:123,imdb:7.3,g:["Drama","Fantasy","Romance"],d:"Guillermo del Toro",a:["Sally Hawkins","Michael Shannon"],s:["fairy-tale","cold-war","monster-romance"]},
+{t:"Gone Girl",y:2014,r:149,imdb:8.1,g:["Drama","Mystery","Thriller"],d:"David Fincher",a:["Ben Affleck","Rosamund Pike"],s:["unreliable-narrator","twist","marriage"]},
+{t:"Knives Out",y:2019,r:130,imdb:7.9,g:["Comedy","Crime","Drama","Mystery"],d:"Rian Johnson",a:["Daniel Craig","Chris Evans","Ana de Armas"],s:["whodunit","ensemble","twist"]},
+{t:"Zodiac",y:2007,r:157,imdb:7.7,g:["Crime","Drama","Mystery","Thriller"],d:"David Fincher",a:["Jake Gyllenhaal","Robert Downey Jr.","Mark Ruffalo"],s:["serial-killer","based-on-true-events","slow-burn"]},
+{t:"Prisoners",y:2013,r:153,imdb:8.1,g:["Crime","Drama","Mystery","Thriller"],d:"Denis Villeneuve",a:["Hugh Jackman","Jake Gyllenhaal"],s:["kidnapping","slow-burn","grim"]},
+{t:"L.A. Confidential",y:1997,r:138,imdb:8.2,g:["Crime","Drama","Mystery","Thriller"],d:"Curtis Hanson",a:["Kevin Spacey","Russell Crowe","Guy Pearce"],s:["neo-noir","corruption","period"]},
+{t:"Chinatown",y:1974,r:130,imdb:8.2,g:["Drama","Mystery","Thriller"],d:"Roman Polanski",a:["Jack Nicholson","Faye Dunaway"],s:["neo-noir","corruption","period"]},
+{t:"No Country for Old Men",y:2007,r:122,imdb:8.2,g:["Crime","Drama","Thriller"],d:"Ethan Coen",a:["Tommy Lee Jones","Javier Bardem","Josh Brolin"],s:["neo-western","cat-and-mouse","bleak"]},
+{t:"Heat",y:1995,r:170,imdb:8.3,g:["Action","Crime","Drama","Thriller"],d:"Michael Mann",a:["Al Pacino","Robert De Niro","Val Kilmer"],s:["heist","cat-and-mouse","epic"]},
+{t:"Nightcrawler",y:2014,r:117,imdb:7.8,g:["Crime","Drama","Thriller"],d:"Dan Gilroy",a:["Jake Gyllenhaal","Rene Russo"],s:["neo-noir","media-satire","character-study"]},
+{t:"Die Hard",y:1988,r:132,imdb:8.2,g:["Action","Thriller"],d:"John McTiernan",a:["Bruce Willis","Alan Rickman"],s:["siege","one-man-army","christmas"]},
+{t:"Speed",y:1994,r:116,imdb:7.3,g:["Action","Adventure","Crime","Thriller"],d:"Jan de Bont",a:["Keanu Reeves","Sandra Bullock","Dennis Hopper"],s:["ticking-clock","chase"]},
+{t:"Mission: Impossible - Fallout",y:2018,r:147,imdb:7.7,g:["Action","Adventure","Thriller"],d:"Christopher McQuarrie",a:["Tom Cruise","Henry Cavill","Ving Rhames"],s:["spy","stunts","globetrotting"]},
+{t:"John Wick",y:2014,r:101,imdb:7.4,g:["Action","Crime","Thriller"],d:"Chad Stahelski",a:["Keanu Reeves","Michael Nyqvist"],s:["revenge","gun-fu","stylized"]},
+{t:"Casino Royale",y:2006,r:144,imdb:8.0,g:["Action","Adventure","Thriller"],d:"Martin Campbell",a:["Daniel Craig","Eva Green"],s:["spy","reboot","poker"]},
+{t:"The Bourne Identity",y:2002,r:119,imdb:7.9,g:["Action","Mystery","Thriller"],d:"Doug Liman",a:["Matt Damon","Franka Potente"],s:["spy","amnesia","chase"]},
+{t:"Indiana Jones and the Last Crusade",y:1989,r:127,imdb:8.2,g:["Action","Adventure"],d:"Steven Spielberg",a:["Harrison Ford","Sean Connery"],s:["treasure-hunt","buddy","pulp-adventure"]},
+{t:"Raiders of the Lost Ark",y:1981,r:115,imdb:8.4,g:["Action","Adventure"],d:"Steven Spielberg",a:["Harrison Ford","Karen Allen","Paul Freeman"],s:["treasure-hunt","pulp-adventure"]},
+{t:"The Avengers",y:2012,r:143,imdb:8.0,g:["Action","Adventure","Sci-Fi"],d:"Joss Whedon",a:["Robert Downey Jr.","Chris Evans","Scarlett Johansson"],s:["superhero","ensemble","blockbuster"]},
+{t:"Avengers: Infinity War",y:2018,r:149,imdb:8.4,g:["Action","Adventure","Sci-Fi"],d:"Anthony Russo",a:["Robert Downey Jr.","Chris Hemsworth","Chris Evans"],s:["superhero","ensemble","cliffhanger"]},
+{t:"Logan",y:2017,r:137,imdb:8.1,g:["Action","Drama","Sci-Fi"],d:"James Mangold",a:["Hugh Jackman","Patrick Stewart","Dafne Keen"],s:["superhero","neo-western","elegiac"]},
+{t:"Spider-Man: No Way Home",y:2021,r:148,imdb:8.2,g:["Action","Adventure","Fantasy"],d:"Jon Watts",a:["Tom Holland","Zendaya","Benedict Cumberbatch"],s:["superhero","multiverse","blockbuster"]},
+{t:"Top Gun: Maverick",y:2022,r:130,imdb:8.2,g:["Action","Drama"],d:"Joseph Kosinski",a:["Tom Cruise","Miles Teller","Jennifer Connelly"],s:["aviation","legacy-sequel"]},
+{t:"The Social Network",y:2010,r:120,imdb:7.7,g:["Drama"],d:"David Fincher",a:["Jesse Eisenberg","Andrew Garfield","Justin Timberlake"],s:["dialogue-driven","biopic","tech"]},
+{t:"Moonlight",y:2016,r:111,imdb:7.4,g:["Drama"],d:"Barry Jenkins",a:["Trevante Rhodes","André Holland"],s:["coming-of-age","identity","indie"]},
+{t:"Manchester by the Sea",y:2016,r:137,imdb:7.8,g:["Drama"],d:"Kenneth Lonergan",a:["Casey Affleck","Michelle Williams"],s:["grief","slow-burn","family"]},
+{t:"Jurassic Park",y:1993,r:127,imdb:8.2,g:["Adventure","Sci-Fi","Thriller"],d:"Steven Spielberg",a:["Sam Neill","Laura Dern","Jeff Goldblum"],s:["dinosaurs","blockbuster"]},
+{t:"The Revenant",y:2015,r:156,imdb:8.0,g:["Action","Adventure","Drama"],d:"Alejandro G. Iñárritu",a:["Leonardo DiCaprio","Tom Hardy"],s:["survival","revenge","wilderness"]},
+{t:"Into the Wild",y:2007,r:148,imdb:8.1,g:["Adventure","Drama"],d:"Sean Penn",a:["Emile Hirsch","Vince Vaughn"],s:["survival","based-on-true-events"]},
+{t:"Life of Pi",y:2012,r:127,imdb:7.9,g:["Adventure","Drama","Fantasy"],d:"Ang Lee",a:["Suraj Sharma","Irrfan Khan"],s:["survival","visual-spectacle","allegory"]},
+{t:"The Martian",y:2015,r:144,imdb:8.0,g:["Adventure","Drama","Sci-Fi"],d:"Ridley Scott",a:["Matt Damon","Jessica Chastain"],s:["survival","space","science"]},
+{t:"Jaws",y:1975,r:124,imdb:8.1,g:["Adventure","Thriller"],d:"Steven Spielberg",a:["Roy Scheider","Robert Shaw","Richard Dreyfuss"],s:["monster","summer-blockbuster"]},
+{t:"Alien",y:1979,r:117,imdb:8.5,g:["Horror","Sci-Fi"],d:"Ridley Scott",a:["Sigourney Weaver","Tom Skerritt","John Hurt"],s:["space-horror","slow-burn","monster"]},
+{t:"Aliens",y:1986,r:137,imdb:8.4,g:["Action","Adventure","Sci-Fi","Horror"],d:"James Cameron",a:["Sigourney Weaver","Michael Biehn","Paul Reiser"],s:["space-horror","sequel","marines"]},
+{t:"The Shining",y:1980,r:146,imdb:8.4,g:["Horror","Drama"],d:"Stanley Kubrick",a:["Jack Nicholson","Shelley Duvall","Danny Lloyd"],s:["haunted-house","psychological","based-on-king"]},
+{t:"The Exorcist",y:1973,r:122,imdb:8.1,g:["Horror"],d:"William Friedkin",a:["Ellen Burstyn","Max von Sydow","Linda Blair"],s:["possession","occult","classic-horror"]},
+{t:"Get Out",y:2017,r:104,imdb:7.7,g:["Horror","Mystery","Thriller"],d:"Jordan Peele",a:["Daniel Kaluuya","Allison Williams","Bradley Whitford"],s:["social-thriller","twist"]},
+{t:"Hereditary",y:2018,r:127,imdb:7.3,g:["Horror","Drama","Mystery"],d:"Ari Aster",a:["Toni Collette","Alex Wolff","Milly Shapiro"],s:["slow-burn","family-trauma","occult"]},
+{t:"A Quiet Place",y:2018,r:90,imdb:7.5,g:["Horror","Drama","Sci-Fi"],d:"John Krasinski",a:["Emily Blunt","John Krasinski","Millicent Simmonds"],s:["monster","minimal-dialogue","tense"]},
+{t:"It",y:2017,r:135,imdb:7.3,g:["Horror","Fantasy"],d:"Andy Muschietti",a:["Bill Skarsgård","Jaeden Martell","Finn Wolfhard"],s:["clown","coming-of-age","based-on-king"]},
+{t:"Halloween",y:1978,r:91,imdb:7.7,g:["Horror","Thriller"],d:"John Carpenter",a:["Jamie Lee Curtis","Donald Pleasence"],s:["slasher","cult-classic"]},
+{t:"The Conjuring",y:2013,r:112,imdb:7.5,g:["Horror","Mystery","Thriller"],d:"James Wan",a:["Vera Farmiga","Patrick Wilson"],s:["haunted-house","based-on-true-events"]},
+{t:"28 Days Later",y:2002,r:113,imdb:7.6,g:["Horror","Sci-Fi","Thriller"],d:"Danny Boyle",a:["Cillian Murphy","Naomie Harris"],s:["zombie","post-apocalyptic"]},
+{t:"Zombieland",y:2009,r:88,imdb:7.6,g:["Comedy","Horror","Adventure"],d:"Ruben Fleischer",a:["Jesse Eisenberg","Woody Harrelson","Emma Stone"],s:["zombie","buddy","road-trip"]},
+{t:"Shaun of the Dead",y:2004,r:99,imdb:7.9,g:["Comedy","Horror"],d:"Edgar Wright",a:["Simon Pegg","Nick Frost","Kate Ashfield"],s:["zombie","black-comedy","buddy"]},
+{t:"Misery",y:1990,r:107,imdb:7.8,g:["Drama","Thriller"],d:"Rob Reiner",a:["James Caan","Kathy Bates"],s:["psychological","based-on-king","chamber-piece"]},
+{t:"The Grand Budapest Hotel",y:2014,r:99,imdb:8.1,g:["Comedy","Adventure","Drama"],d:"Wes Anderson",a:["Ralph Fiennes","Tony Revolori","Saoirse Ronan"],s:["whimsical","caper","stylized"]},
+{t:"Superbad",y:2007,r:113,imdb:7.6,g:["Comedy"],d:"Greg Mottola",a:["Jonah Hill","Michael Cera","Christopher Mintz-Plasse"],s:["coming-of-age","buddy","raunchy"]},
+{t:"Bridesmaids",y:2011,r:125,imdb:6.8,g:["Comedy","Romance"],d:"Paul Feig",a:["Kristen Wiig","Maya Rudolph","Melissa McCarthy"],s:["wedding","ensemble"]},
+{t:"The Hangover",y:2009,r:100,imdb:7.7,g:["Comedy","Mystery"],d:"Todd Phillips",a:["Bradley Cooper","Ed Helms","Zach Galifianakis"],s:["buddy","vegas","whodunit"]},
+{t:"Groundhog Day",y:1993,r:101,imdb:8.0,g:["Comedy","Fantasy","Romance"],d:"Harold Ramis",a:["Bill Murray","Andie MacDowell"],s:["time-loop","cult-classic"]},
+{t:"Some Like It Hot",y:1959,r:121,imdb:8.2,g:["Comedy","Romance"],d:"Billy Wilder",a:["Marilyn Monroe","Tony Curtis","Jack Lemmon"],s:["screwball","black-and-white","disguise"]},
+{t:"Airplane!",y:1980,r:88,imdb:7.7,g:["Comedy"],d:"Jim Abrahams",a:["Robert Hays","Julie Hagerty","Leslie Nielsen"],s:["parody","spoof"]},
+{t:"The Big Lebowski",y:1998,r:117,imdb:8.1,g:["Comedy","Crime"],d:"Ethan Coen",a:["Jeff Bridges","John Goodman","Julianne Moore"],s:["cult-classic","stoner","noir-parody"]},
+{t:"Ferris Bueller's Day Off",y:1986,r:103,imdb:7.8,g:["Comedy"],d:"John Hughes",a:["Matthew Broderick","Alan Ruck","Mia Sara"],s:["coming-of-age","feel-good"]},
+{t:"Dumb and Dumber",y:1994,r:107,imdb:7.3,g:["Comedy"],d:"Peter Farrelly",a:["Jim Carrey","Jeff Daniels"],s:["buddy","slapstick"]},
+{t:"Napoleon Dynamite",y:2004,r:95,imdb:6.9,g:["Comedy"],d:"Jared Hess",a:["Jon Heder","Efren Ramirez"],s:["deadpan","cult-classic","indie"]},
+{t:"Borat",y:2006,r:84,imdb:7.3,g:["Comedy"],d:"Larry Charles",a:["Sacha Baron Cohen"],s:["mockumentary","satire","cringe"]},
+{t:"Titanic",y:1997,r:195,imdb:7.9,g:["Drama","Romance"],d:"James Cameron",a:["Leonardo DiCaprio","Kate Winslet","Billy Zane"],s:["disaster","tearjerker","epic"]},
+{t:"La La Land",y:2016,r:128,imdb:8.0,g:["Comedy","Drama","Romance"],d:"Damien Chazelle",a:["Ryan Gosling","Emma Stone"],s:["musical","bittersweet"]},
+{t:"Pride & Prejudice",y:2005,r:129,imdb:7.8,g:["Drama","Romance"],d:"Joe Wright",a:["Keira Knightley","Matthew Macfadyen"],s:["period","slow-burn","literary"]},
+{t:"Notting Hill",y:1999,r:124,imdb:7.2,g:["Comedy","Romance"],d:"Roger Michell",a:["Julia Roberts","Hugh Grant"],s:["rom-com","feel-good"]},
+{t:"When Harry Met Sally...",y:1989,r:96,imdb:7.7,g:["Comedy","Romance"],d:"Rob Reiner",a:["Billy Crystal","Meg Ryan"],s:["rom-com","friends-to-lovers"]},
+{t:"The Notebook",y:2004,r:123,imdb:7.8,g:["Drama","Romance"],d:"Nick Cassavetes",a:["Ryan Gosling","Rachel McAdams"],s:["tearjerker","period"]},
+{t:"Before Sunrise",y:1995,r:101,imdb:8.1,g:["Drama","Romance"],d:"Richard Linklater",a:["Ethan Hawke","Julie Delpy"],s:["dialogue-driven","indie","slow-burn"]},
+{t:"500 Days of Summer",y:2009,r:95,imdb:7.7,g:["Comedy","Drama","Romance"],d:"Marc Webb",a:["Joseph Gordon-Levitt","Zooey Deschanel"],s:["nonlinear","indie","anti-rom-com"]},
+{t:"Run Lola Run",y:1998,r:81,imdb:7.7,g:["Action","Crime","Thriller"],d:"Tom Tykwer",a:["Franka Potente","Moritz Bleibtreu"],s:["time-loop","foreign-language","kinetic"]},
+{t:"Everything Everywhere All at Once",y:2022,r:139,imdb:7.8,g:["Action","Adventure","Comedy","Sci-Fi"],d:"Daniel Kwan",a:["Michelle Yeoh","Stephanie Hsu","Ke Huy Quan"],s:["multiverse","family","absurdist"]},
+{t:"Oppenheimer",y:2023,r:180,imdb:8.3,g:["Drama"],d:"Christopher Nolan",a:["Cillian Murphy","Emily Blunt","Robert Downey Jr."],s:["biopic","epic","nonlinear"]},
+{t:"Barbie",y:2023,r:114,imdb:6.9,g:["Adventure","Comedy","Fantasy"],d:"Greta Gerwig",a:["Margot Robbie","Ryan Gosling"],s:["satire","pop-culture"]},
+{t:"Poor Things",y:2023,r:141,imdb:8.0,g:["Comedy","Drama","Romance","Sci-Fi"],d:"Yorgos Lanthimos",a:["Emma Stone","Mark Ruffalo","Willem Dafoe"],s:["surreal","gothic","coming-of-age"]},
+{t:"Twilight",y:2008,r:122,imdb:5.2,g:["Drama","Fantasy","Romance"],d:"Catherine Hardwicke",a:["Kristen Stewart","Robert Pattinson","Taylor Lautner"],s:["supernatural-romance","young-adult"]},
+{t:"The Mummy",y:2017,r:110,imdb:5.4,g:["Action","Adventure","Fantasy","Horror"],d:"Alex Kurtzman",a:["Tom Cruise","Sofia Boutella"],s:["reboot","monster","blockbuster"]},
+{t:"Suicide Squad",y:2016,r:123,imdb:5.9,g:["Action","Adventure","Fantasy"],d:"David Ayer",a:["Will Smith","Margot Robbie","Jared Leto"],s:["superhero","ensemble","antihero"]},
+{t:"Batman & Robin",y:1997,r:125,imdb:3.7,g:["Action","Adventure","Fantasy"],d:"Joel Schumacher",a:["George Clooney","Chris O'Donnell","Arnold Schwarzenegger"],s:["superhero","campy"]},
+{t:"Sharknado",y:2013,r:86,imdb:3.3,g:["Action","Horror","Sci-Fi"],d:"Anthony C. Ferrante",a:["Ian Ziering","Tara Reid"],s:["b-movie","campy","so-bad-its-good"]},
+{t:"Birdemic: Shock and Terror",y:2010,r:99,imdb:1.7,g:["Horror","Romance","Sci-Fi"],d:"James Nguyen",a:["Alan Bagh","Whitney Moore"],s:["b-movie","so-bad-its-good"]},
+{t:"The Room",y:2003,r:99,imdb:3.7,g:["Drama","Romance"],d:"Tommy Wiseau",a:["Tommy Wiseau","Greg Sestero"],s:["cult-classic","so-bad-its-good"]},
+];
+
+// ---------- state ----------
+const state = {
+  rtMin:60, rtMax:240, imdbMin:0, imdbMax:10,
+  genres:new Set(), years:new Set(), kw:"", sort:"rating-desc", pinnedId:null
+};
+
+// ---------- dual range sliders ----------
+function initRange(minEl,maxEl,fillEl,minLabel,maxLabel,fmt){
+  function update(){
+    let lo=parseFloat(minEl.value), hi=parseFloat(maxEl.value);
+    if(lo>hi){ [lo,hi]=[hi,lo]; }
+    const rmin=parseFloat(minEl.min), rmax=parseFloat(minEl.max);
+    const pctLo=(lo-rmin)/(rmax-rmin)*100, pctHi=(hi-rmin)/(rmax-rmin)*100;
+    fillEl.style.left=pctLo+"%"; fillEl.style.width=(pctHi-pctLo)+"%";
+    minLabel.textContent=fmt(lo); maxLabel.textContent=fmt(hi);
+    return [lo,hi];
+  }
+  minEl.addEventListener("input",()=>{
+    if(parseFloat(minEl.value)>parseFloat(maxEl.value)) minEl.value=maxEl.value;
+    onRangeChange();
+  });
+  maxEl.addEventListener("input",()=>{
+    if(parseFloat(maxEl.value)<parseFloat(minEl.value)) maxEl.value=minEl.value;
+    onRangeChange();
+  });
+  update();
+  return update;
+}
+function onRangeChange(){
+  const [rlo,rhi]=updateRt();
+  const [ilo,ihi]=updateImdb();
+  state.rtMin=rlo; state.rtMax=rhi; state.imdbMin=ilo; state.imdbMax=ihi;
+  render();
+}
+const updateRt = initRange(
+  document.getElementById("rtMin"), document.getElementById("rtMax"), document.getElementById("rtFill"),
+  document.getElementById("rtMinVal"), document.getElementById("rtMaxVal"), v=>Math.round(v)
+);
+const updateImdb = initRange(
+  document.getElementById("imdbMin"), document.getElementById("imdbMax"), document.getElementById("imdbFill"),
+  document.getElementById("imdbMinVal"), document.getElementById("imdbMaxVal"), v=>v.toFixed(1)
+);
+
+// ---------- multi-select dropdowns ----------
+function buildMsel(mselEl,btnEl,panelEl,labelEl,options,onChange,allLabel){
+  const selected=new Set();
+  panelEl.innerHTML="";
+  options.forEach(opt=>{
+    const row=document.createElement("label");
+    row.className="msel-opt";
+    row.innerHTML=`<input type="checkbox" value="${opt.value}"><span>${opt.html}</span>`;
+    row.querySelector("input").addEventListener("change",e=>{
+      if(e.target.checked) selected.add(opt.value); else selected.delete(opt.value);
+      refreshLabel(); onChange(selected);
+    });
+    panelEl.appendChild(row);
+  });
+  const foot=document.createElement("div");
+  foot.className="msel-foot";
+  foot.innerHTML=`<span data-act="all">Select all</span><span data-act="clear">Clear</span>`;
+  foot.querySelector('[data-act="all"]').onclick=()=>{
+    options.forEach(o=>selected.add(o.value));
+    panelEl.querySelectorAll("input").forEach(i=>i.checked=true);
+    refreshLabel(); onChange(selected);
+  };
+  foot.querySelector('[data-act="clear"]').onclick=()=>{
+    selected.clear();
+    panelEl.querySelectorAll("input").forEach(i=>i.checked=false);
+    refreshLabel(); onChange(selected);
+  };
+  panelEl.appendChild(foot);
+
+  function refreshLabel(){
+    if(selected.size===0) labelEl.textContent=allLabel;
+    else if(selected.size===1) labelEl.textContent=options.find(o=>o.value===[...selected][0]).plain;
+    else labelEl.textContent=selected.size+" selected";
+  }
+  btnEl.addEventListener("click",e=>{
+    e.stopPropagation();
+    document.querySelectorAll(".msel.open").forEach(m=>{ if(m!==mselEl) m.classList.remove("open"); });
+    mselEl.classList.toggle("open");
+  });
+  document.addEventListener("click",e=>{
+    if(!mselEl.contains(e.target)) mselEl.classList.remove("open");
+  });
+  return {selected, reset:()=>{selected.clear();panelEl.querySelectorAll("input").forEach(i=>i.checked=false);refreshLabel();}};
+}
+
+const genreCtl = buildMsel(
+  document.getElementById("genreMsel"), document.getElementById("genreBtn"),
+  document.getElementById("genrePanel"), document.getElementById("genreLabel"),
+  GENRES.map(g=>({value:g, plain:g, html:`${GENRE_ICON[g]} ${g}`})),
+  sel=>{ state.genres=sel; render(); }, "All categories"
+);
+
+const years = MOVIES.map(m=>m.y);
+const yStart = Math.floor(Math.min(...years)/5)*5;
+const yEnd = Math.floor(Math.max(...years)/5)*5;
+const buckets=[];
+for(let y=yStart;y<=yEnd;y+=5) buckets.push([y,y+4]);
+const yearCtl = buildMsel(
+  document.getElementById("yearMsel"), document.getElementById("yearBtn"),
+  document.getElementById("yearPanel"), document.getElementById("yearLabel"),
+  buckets.map(([a,b])=>({value:a+"-"+b, plain:a+"–"+b, html:`${a}–${b}`})),
+  sel=>{ state.years=sel; render(); }, "All years"
+);
+
+// ---------- keyword ----------
+document.getElementById("kw").addEventListener("input",e=>{ state.kw=e.target.value.trim().toLowerCase(); render(); });
+document.getElementById("sortSel").addEventListener("change",e=>{ state.sort=e.target.value; render(); });
+
+// ---------- reset ----------
+document.getElementById("resetBtn").addEventListener("click",()=>{
+  document.getElementById("rtMin").value=60; document.getElementById("rtMax").value=240; updateRt();
+  document.getElementById("imdbMin").value=0; document.getElementById("imdbMax").value=10; updateImdb();
+  state.rtMin=60; state.rtMax=240; state.imdbMin=0; state.imdbMax=10;
+  genreCtl.reset(); yearCtl.reset(); state.genres.clear(); state.years.clear();
+  document.getElementById("kw").value=""; state.kw="";
+  document.getElementById("sortSel").value="rating-desc"; state.sort="rating-desc";
+  hidePick();
+  render();
+});
+
+// ---------- filtering / sorting ----------
+function matchesYearBucket(y){
+  if(state.years.size===0) return true;
+  for(const b of state.years){
+    const [a,c]=b.split("-").map(Number);
+    if(y>=a && y<=c) return true;
+  }
+  return false;
+}
+function filterMovies(){
+  return MOVIES.filter(m=>{
+    if(m.r<state.rtMin || m.r>state.rtMax) return false;
+    if(m.imdb<state.imdbMin || m.imdb>state.imdbMax) return false;
+    if(state.genres.size>0 && !m.g.some(g=>state.genres.has(g))) return false;
+    if(!matchesYearBucket(m.y)) return false;
+    if(state.kw){
+      const hay=(m.t+" "+m.d+" "+m.a.join(" ")+" "+m.s.join(" ")).toLowerCase();
+      if(!hay.includes(state.kw)) return false;
+    }
+    return true;
+  });
+}
+function sortMovies(list){
+  const s=state.sort;
+  const arr=list.slice();
+  if(s==="rating-desc") arr.sort((a,b)=>b.imdb-a.imdb);
+  else if(s==="rating-asc") arr.sort((a,b)=>a.imdb-b.imdb);
+  else if(s==="year-desc") arr.sort((a,b)=>b.y-a.y);
+  else if(s==="year-asc") arr.sort((a,b)=>a.y-b.y);
+  else if(s==="runtime-asc") arr.sort((a,b)=>a.r-b.r);
+  else if(s==="runtime-desc") arr.sort((a,b)=>b.r-a.r);
+  else if(s==="title-asc") arr.sort((a,b)=>a.t.localeCompare(b.t));
+  return arr;
+}
+
+// ---------- rendering ----------
+function hashHue(str){ let h=0; for(let i=0;i<str.length;i++) h=(h*31+str.charCodeAt(i))>>>0; return h%360; }
+function swatchStyle(m){
+  const hue=hashHue(m.t);
+  return `background:linear-gradient(135deg,hsl(${hue} 55% 20%),hsl(${(hue+40)%360} 55% 14%));`;
+}
+function primaryIcon(m){ return GENRE_ICON[m.g[0]] || "🎬"; }
+
+function cardHTML(m){
+  return `<div class="card" data-title="${m.t.replace(/"/g,'&quot;')}">
+    <div class="swatch" style="${swatchStyle(m)}">${primaryIcon(m)}<span class="rating-badge">★ ${m.imdb.toFixed(1)}</span></div>
+    <div class="card-body">
+      <div class="card-title">${m.t}</div>
+      <div class="card-sub"><span>${m.y}</span><span>·</span><span>${m.r} min</span></div>
+      <div class="chips">${m.g.map(g=>`<span class="chip">${GENRE_ICON[g]} ${g}</span>`).join("")}</div>
+      <div class="card-people"><b>Dir.</b> ${m.d}<br><b>Cast</b> ${m.a.slice(0,3).join(", ")}</div>
+      <div class="chips">${m.s.slice(0,3).map(s=>`<span class="chip style">${s}</span>`).join("")}</div>
+    </div>
+  </div>`;
+}
+
+function render(){
+  const filtered=sortMovies(filterMovies());
+  const grid=document.getElementById("grid");
+  const empty=document.getElementById("emptyState");
+  document.getElementById("resultsCount").innerHTML = filtered.length
+    ? `<b>${filtered.length}</b> match${filtered.length===1?"":"es"}`
+    : "";
+  if(filtered.length===0){
+    grid.innerHTML=""; empty.style.display="block";
+  }else{
+    empty.style.display="none";
+    grid.innerHTML=filtered.map(cardHTML).join("");
+  }
+}
+
+// ---------- surprise me ----------
+function showPick(m){
+  document.getElementById("pickSwatch").style.cssText="border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;"+swatchStyle(m);
+  document.getElementById("pickSwatch").textContent=primaryIcon(m);
+  document.getElementById("pickTitle").textContent=`${m.t} (${m.y})`;
+  document.getElementById("pickMeta").textContent=`★ ${m.imdb.toFixed(1)} · ${m.r} min · ${m.g.join(", ")} · dir. ${m.d}`;
+  document.getElementById("pickPanel").classList.add("show");
+}
+function hidePick(){ document.getElementById("pickPanel").classList.remove("show"); }
+document.getElementById("pickClose").addEventListener("click",hidePick);
+document.getElementById("surpriseBtn").addEventListener("click",()=>{
+  const pool=filterMovies();
+  if(pool.length===0) return;
+  const pick=pool[Math.floor(Math.random()*pool.length)];
+  showPick(pick);
+  document.getElementById("pickPanel").scrollIntoView({behavior:"smooth",block:"center"});
+});
+
+render();
+</script>
+</body>
+</html>
